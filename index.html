@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Passkey Portal | FIDO2 Passwordless Authentication Demo</title>
+    <meta name="description" content="ระบบยืนยันตัวตนไร้รหัสผ่าน (Passwordless) ด้วยมาตรฐาน FIDO2 / WebAuthn API จำลองระบบหลังบ้านเก็บข้อมูลด้วย LocalStorage">
+    
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tailwind CSS Custom Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'Sarabun', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'neon-indigo': '0 0 15px rgba(99, 102, 241, 0.4)',
+                        'neon-emerald': '0 0 15px rgba(16, 185, 129, 0.4)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Lucide Icons for premium UI -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-[#0b0f19] text-slate-100 min-h-full font-sans flex flex-col items-center justify-center p-4 relative overflow-hidden select-none">
+
+    <!-- Glowing Background blobs (Premium Mesh Gradient Effect) -->
+    <div class="absolute w-[500px] h-[500px] rounded-full bg-indigo-600/10 blur-[120px] top-[-10%] left-[-10%] animate-pulse duration-[8s] -z-10"></div>
+    <div class="absolute w-[450px] h-[450px] rounded-full bg-violet-600/10 blur-[100px] bottom-[-10%] right-[-10%] animate-pulse duration-[6s] -z-10"></div>
+    <div class="absolute w-[300px] h-[300px] rounded-full bg-emerald-500/5 blur-[80px] top-[30%] right-[20%] -z-10"></div>
+
+    <!-- Main Container -->
+    <div class="w-full max-w-md z-10 transition-all duration-500 scale-95 opacity-0" id="main-container" style="opacity: 1; transform: scale(1);">
+        
+        <!-- App Card: Glassmorphism -->
+        <div class="glass-card shadow-2xl rounded-3xl border border-white/10 backdrop-blur-xl p-8 relative overflow-hidden">
+            
+            <!-- Glow Accent bar on top of the card -->
+            <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-violet-500 via-indigo-500 to-emerald-500"></div>
+
+            <!-- Card Header -->
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 mb-4 shadow-neon-indigo animate-bounce-slow">
+                    <i data-lucide="shield-check" class="w-8 h-8"></i>
+                </div>
+                <h1 id="app-title" class="text-2xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
+                    Passkey Portal
+                </h1>
+                <p id="app-subtitle" class="text-slate-400 text-xs mt-1.5 tracking-wide">
+                    ระบบยืนยันตัวตนไร้รหัสผ่านด้วย FIDO2 (WebAuthn)
+                </p>
+            </div>
+
+            <!-- Authentication Panel (Login/Register Forms) -->
+            <div id="auth-panel" class="space-y-6">
+                <!-- Navigation Tabs (Login / Register) -->
+                <div class="flex p-1 bg-slate-900/60 rounded-xl border border-white/5 relative">
+                    <button id="tab-login" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 flex items-center justify-center gap-2 text-indigo-400 bg-white/5 shadow-sm" onclick="switchTab('login')">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        เข้าสู่ระบบ
+                    </button>
+                    <button id="tab-register" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200" onclick="switchTab('register')">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        ลงทะเบียน
+                    </button>
+                </div>
+
+                <!-- LOGIN FORM -->
+                <form id="form-login" onsubmit="handleLoginSubmit(event)" class="space-y-5">
+                    <div class="space-y-2">
+                        <label for="login-username" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="user" class="w-3.5 h-3.5 text-indigo-400"></i>
+                            ชื่อผู้ใช้งาน (Username)
+                        </label>
+                        <input type="text" id="login-username" required placeholder="เช่น john_doe"
+                            class="w-full bg-slate-950/40 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder-slate-600 transition-all duration-300">
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold text-sm rounded-xl shadow-lg shadow-indigo-600/20 active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 group">
+                        <span>เข้าสู่ระบบด้วย Passkey</span>
+                        <i data-lucide="fingerprint" class="w-5 h-5 text-indigo-200 group-hover:scale-110 transition-transform"></i>
+                    </button>
+                </form>
+
+                <!-- REGISTER FORM (Hidden by default) -->
+                <form id="form-register" onsubmit="handleRegisterSubmit(event)" class="space-y-4 hidden">
+                    <div class="space-y-1.5">
+                        <label for="reg-username" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="user" class="w-3.5 h-3.5 text-indigo-400"></i>
+                            Username
+                        </label>
+                        <input type="text" id="reg-username" required placeholder="เช่น john_doe (ภาษาอังกฤษเท่านั้น)" pattern="^[a-zA-Z0-9_-]+$" title="ใช้เฉพาะภาษาอังกฤษ ตัวเลข ขีดล่าง หรือแดชเท่านั้น"
+                            class="w-full bg-slate-950/40 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder-slate-600 transition-all duration-300">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1.5">
+                            <label for="reg-firstname" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                                ชื่อจริง (First Name)
+                            </label>
+                            <input type="text" id="reg-firstname" required placeholder="สมชาย"
+                                class="w-full bg-slate-950/40 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder-slate-600 transition-all duration-300">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="reg-lastname" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                                นามสกุล (Last Name)
+                            </label>
+                            <input type="text" id="reg-lastname" required placeholder="มีสุข"
+                                class="w-full bg-slate-950/40 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder-slate-600 transition-all duration-300">
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="reg-phone" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="phone" class="w-3.5 h-3.5 text-indigo-400"></i>
+                            เบอร์โทรศัพท์ (Phone Number)
+                        </label>
+                        <input type="tel" id="reg-phone" required placeholder="เช่น 0812345678" pattern="^[0-9]{9,10}$" title="กรอกเฉพาะตัวเลขความยาว 9-10 หลัก"
+                            class="w-full bg-slate-950/40 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder-slate-600 transition-all duration-300">
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold text-sm rounded-xl shadow-lg shadow-indigo-600/20 active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 group mt-2">
+                        <span>ลงทะเบียน Passkey</span>
+                        <i data-lucide="fingerprint" class="w-5 h-5 text-indigo-200 group-hover:scale-110 transition-transform"></i>
+                    </button>
+                </form>
+            </div>
+
+            <!-- SUCCESS DASHBOARD (Hidden by default) -->
+            <div id="dashboard-panel" class="hidden space-y-6 animate-fade-in">
+                <!-- Checkmark pulse animation -->
+                <div class="text-center">
+                    <div class="relative inline-flex items-center justify-center mb-3">
+                        <span class="absolute inline-flex h-16 w-16 rounded-full bg-emerald-500/20 animate-ping duration-1000"></span>
+                        <div class="relative inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 shadow-neon-emerald">
+                            <i data-lucide="user-check" class="w-8 h-8"></i>
+                        </div>
+                    </div>
+                    <h2 class="text-2xl font-bold bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent">
+                        เข้าสู่ระบบสำเร็จ!
+                    </h2>
+                    <p class="text-slate-400 text-xs mt-1">ยินดีต้อนรับกลับมาด้วยระบบรักษาความปลอดภัยสูงสุด</p>
+                </div>
+
+                <!-- Profile Info Card -->
+                <div class="bg-slate-950/50 border border-white/5 rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center gap-4 pb-3 border-b border-white/5">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center font-bold text-sm tracking-wide text-white uppercase" id="db-avatar">
+                            U
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500 font-semibold uppercase tracking-wider">ชื่อผู้ใช้งาน</div>
+                            <div class="text-sm font-semibold text-slate-200" id="db-username">username</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <div class="text-xs text-slate-500 font-semibold mb-0.5">ชื่อ - นามสกุล</div>
+                            <div class="text-sm text-slate-200 font-medium" id="db-fullname">สมชาย มีสุข</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500 font-semibold mb-0.5">เบอร์โทรศัพท์</div>
+                            <div class="text-sm text-slate-200 font-medium" id="db-phone">0812345678</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer details explaining key type -->
+                <div class="flex items-center gap-2 p-3 bg-emerald-500/5 rounded-xl border border-emerald-500/10 text-emerald-400 text-xs">
+                    <i data-lucide="key" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>ยืนยันตัวตนแล้วโดยอุปกรณ์ฮาร์ดแวร์ / Passkey (FIDO2)</span>
+                </div>
+
+                <!-- Action Button -->
+                <button onclick="handleLogout()" class="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-semibold text-sm rounded-xl active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    ออกจากระบบ
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Footer / Credits -->
+        <div class="text-center mt-6 text-xs text-slate-500 space-y-1.5">
+            <p>ทำงานอยู่ภายใต้สิทธิ์ HTTPS (Localhost Mode)</p>
+            <div class="flex items-center justify-center gap-1.5 text-indigo-400/80">
+                <i data-lucide="github" class="w-3.5 h-3.5"></i>
+                <span>FIDO2 / WebAuthn Client-Side Prototype</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Routing Tab and Form Handlers Global Setup (Invoked in App.js) -->
+    <script>
+        // Tab switching controller
+        function switchTab(tab) {
+            const tabLogin = document.getElementById('tab-login');
+            const tabRegister = document.getElementById('tab-register');
+            const formLogin = document.getElementById('form-login');
+            const formRegister = document.getElementById('form-register');
+
+            if (tab === 'login') {
+                tabLogin.className = "flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 flex items-center justify-center gap-2 text-indigo-400 bg-white/5 shadow-sm";
+                tabRegister.className = "flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200";
+                formLogin.classList.remove('hidden');
+                formRegister.classList.add('hidden');
+            } else {
+                tabRegister.className = "flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 flex items-center justify-center gap-2 text-indigo-400 bg-white/5 shadow-sm";
+                tabLogin.className = "flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-300 flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200";
+                formRegister.classList.remove('hidden');
+                formLogin.classList.add('hidden');
+            }
+        }
+        
+        // Hooks for app.js handling
+        function handleRegisterSubmit(e) {
+            e.preventDefault();
+            // Dispatch event to app.js
+            window.dispatchEvent(new CustomEvent('register-submit', {
+                detail: {
+                    username: document.getElementById('reg-username').value.trim(),
+                    firstName: document.getElementById('reg-firstname').value.trim(),
+                    lastName: document.getElementById('reg-lastname').value.trim(),
+                    phoneNumber: document.getElementById('reg-phone').value.trim()
+                }
+            }));
+        }
+
+        function handleLoginSubmit(e) {
+            e.preventDefault();
+            // Dispatch event to app.js
+            window.dispatchEvent(new CustomEvent('login-submit', {
+                detail: {
+                    username: document.getElementById('login-username').value.trim()
+                }
+            }));
+        }
+
+        function handleLogout() {
+            window.dispatchEvent(new CustomEvent('logout'));
+        }
+    </script>
+    
+    <!-- ES6 main script imports -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>
